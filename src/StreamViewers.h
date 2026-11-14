@@ -15,8 +15,8 @@
 // " (on you)" after the viewers spectating them live, or " (in you)" for those watching in first
 // person. Viewers who used the stream password aren't shown anywhere, since their names aren't known.
 //
-// When a viewer starts or stops watching, the game chat and the website's chat say so
-// (hltv.stream_announce). Viewers reconnect after every map change, so they only count as stopped
+// When a viewer starts watching (once their player renders the map) or stops, the game chat and the
+// website's chat say so (hltv.stream_announce). Viewers reconnect after every map change, so they only count as stopped
 // once they've been gone for a few seconds, or for longer after a map change.
 
 #define SPEC_CAMERA_CLASS "hltv_camera"

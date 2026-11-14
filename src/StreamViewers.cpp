@@ -138,7 +138,8 @@ static float g_lastScoreboardUpdate = 0;
 static uint64_t g_slotViewerIds[MAX_PLAYERS + 1]; // steam ID of the viewer shown in each slot, 0 = none
 
 // Website users watching the stream, by Steam ID, for the chat announcements. A user with the
-// stream open in several tabs is announced once. Kept through map changes, while viewers reconnect.
+// stream open in several tabs is announced once, when one of them first renders the map (it stops
+// reporting VIEW_LOAD_MAP). Kept through map changes, while viewers reconnect and load the next map.
 struct Watcher {
 	std::string name;
 	uint64_t lastSeen; // epoch ms
@@ -704,6 +705,11 @@ static void updateWatchers() {
 	for (const WebViewer& viewer : g_viewers) {
 		auto it = g_watchers.find(viewer.steamid64);
 		if (it == g_watchers.end()) {
+			// not until they can see the game, which takes a while on slow connections and in the
+			// web player's potato mode. A viewer who leaves before then is never announced.
+			if (viewer.loadState == VIEW_LOAD_MAP) {
+				continue;
+			}
 			Watcher watcher;
 			watcher.name = viewer.name;
 			watcher.lastSeen = now;
