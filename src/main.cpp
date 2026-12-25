@@ -917,7 +917,7 @@ HOOK_RET_VOID PlayerCustomizationHook(edict_t* pEntity, customization_t* pCust) 
 		DEFAULT_HOOK_RETURN;
 	}
 
-	if (pCust->resource.nDownloadSize > 65535) {
+	if (pCust->resource.nDownloadSize <= 0 || pCust->resource.nDownloadSize > MAX_SPRAY_BYTES) {
 		ALERT(at_console, "player uploaded huge invalid spray. ignoring.\n", 0);
 		DEFAULT_HOOK_RETURN;
 	}
