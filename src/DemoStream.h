@@ -293,6 +293,8 @@ private:
 	bool readAuth(Client& client); // false if the client should be dropped
 	bool readClientPackets(Client& client); // false if the client should be dropped
 	void sendViewers(Client& client);
+	bool makeRoom(const std::string& ip, bool loopback);
+	int countLogins(const std::string& ip, const Client* except);
 	void acceptClient(Client& client);
 	void rejectClient(Client& client, uint64_t now);
 	void replaceClient(Client& client, uint64_t now, const char* reason);
