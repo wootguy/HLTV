@@ -28,6 +28,7 @@
 #define MAX_STREAM_CLIENTS 16
 #define MAX_SEND_PER_THINK (1024 * 256) // per client, to keep a backlog from stalling the server frame
 #define MAX_PASSWORD_LEN 256 // website session tokens are 172 characters
+#define MAX_LOGINS_PER_IP 8 // connections that haven't logged in yet, or were refused and are waiting to hear so
 #define AUTH_TIMEOUT_MS 5000
 #define AUTH_FAIL_DELAY_MS 2000 // with the client limit, this caps how fast passwords can be guessed
 
@@ -86,7 +87,7 @@ bool DemoStream::listen(uint16_t port) {
 	addr.sin_addr.s_addr = htonl(INADDR_ANY);
 	addr.sin_port = htons(port);
 
-	if (::bind(sock, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR || ::listen(sock, 8) == SOCKET_ERROR) {
+	if (::bind(sock, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR || ::listen(sock, SOMAXCONN) == SOCKET_ERROR) {
 		ALERT(at_error, "HLTV stream: failed to listen on TCP port %d\n", (int)port);
 		closesock(sock);
 		return false;
@@ -443,6 +444,40 @@ bool DemoStream::flushClient(Client& client) {
 	return !(client.closing && client.prefix.empty());
 }
 
+// Decides if a new connection may stay. Someone who hasn't logged in must not be able to keep others out, so
+// each IP can only have a few logins in progress, and when the stream is full, the oldest one makes room.
+bool DemoStream::makeRoom(const std::string& ip, bool loopback) {
+	// loopback connections are usually relayed from the website's viewers, so they share an address
+	if (!loopback && countLogins(ip, NULL) >= MAX_LOGINS_PER_IP) {
+		return false;
+	}
+
+	if (clients.size() < (size_t)MAX_STREAM_CLIENTS) {
+		return true;
+	}
+
+	for (size_t i = 0; i < clients.size(); i++) { // oldest first
+		if (!clients[i].authed && !clients[i].steamid64) {
+			closeClient(clients[i]);
+			clients.erase(clients.begin() + i);
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// how many connections from this IP haven't logged in yet
+int DemoStream::countLogins(const std::string& ip, const Client* except) {
+	int count = 0;
+	for (const Client& client : clients) {
+		if (&client != except && !client.authed && client.ip == ip) {
+			count++;
+		}
+	}
+	return count;
+}
+
 void DemoStream::think() {
 	if (listenSock == -1) {
 		updateClientInfo();
@@ -457,7 +492,8 @@ void DemoStream::think() {
 			break;
 		}
 
-		if (clients.size() >= MAX_STREAM_CLIENTS) {
+		std::string ip = inet_ntoa(addr.sin_addr);
+		if (!makeRoom(ip, ntohl(addr.sin_addr.s_addr) == INADDR_LOOPBACK)) {
 			closesock(sock);
 			continue;
 		}
@@ -469,7 +505,8 @@ void DemoStream::think() {
 		Client client;
 		client.id = nextClientId++;
 		client.sock = sock;
-		client.address = std::string(inet_ntoa(addr.sin_addr)) + ":" + std::to_string(ntohs(addr.sin_port));
+		client.ip = ip;
+		client.address = ip + ":" + std::to_string(ntohs(addr.sin_port));
 		client.connectTime = getEpochMillis();
 		client.authDeadline = client.connectTime + AUTH_TIMEOUT_MS;
 

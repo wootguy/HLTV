@@ -94,6 +94,7 @@ private:
 		size_t segmentSent = 0; // bytes of that segment already sent
 
 		std::string address;
+		std::string ip; // address without the port
 		uint64_t connectTime = 0;
 		uint64_t bytesSent = 0;
 		std::vector<uint8_t> authBuf; // password received so far
@@ -137,6 +138,8 @@ private:
 	void closeClient(Client& client);
 	bool flushClient(Client& client); // false if the client should be dropped
 	bool readAuth(Client& client); // false if the client should be dropped
+	bool makeRoom(const std::string& ip, bool loopback);
+	int countLogins(const std::string& ip, const Client* except);
 	void acceptClient(Client& client);
 	void rejectClient(Client& client, uint64_t now);
 	void applyTokenResults();
