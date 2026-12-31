@@ -693,8 +693,9 @@ HOOK_RET_VOID ClientCommand(edict_t* pEntity)
 
 		CommandData& dat = g_cmds[g_command_count];
 		dat.idx = ENTINDEX(pEntity);
-		dat.len = cmd.size();
-		memcpy(dat.data, cmd.c_str(), cmd.size());
+		// the engine doesn't limit every command to 127 characters (fullupdate)
+		dat.len = V_min(cmd.size(), sizeof(dat.data));
+		memcpy(dat.data, cmd.c_str(), dat.len);
 
 		g_command_count++;
 		if (g_command_count >= MAX_CMD_FRAME) {
