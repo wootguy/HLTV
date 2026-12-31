@@ -649,7 +649,8 @@ bool list_stream_clients(CBasePlayer* plr, const CommandArgs& args) {
 			login = std::to_string(c.steamid64);
 #endif
 		}
-		printStreamInfo(plr, UTIL_VarArgs("%2d) %-22s %-11s %5d:%02d %10.1f %7d  %s\n", i + 1, c.address.c_str(), c.state,
+		printStreamInfo(plr, UTIL_VarArgs("%2d) %-22s %-11s %5d:%02d %10.1f %7d  %s\n", i + 1,
+			plr ? "(hidden)" : c.address.c_str(), c.state, // only the server console can see IPs
 			(int)(c.seconds / 60), (int)(c.seconds % 60), c.bytesSent / (1024.0f * 1024.0f), (int)c.behind, login.c_str()));
 	}
 	return true;
