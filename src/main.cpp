@@ -57,6 +57,7 @@ DemoUserCmdData* g_usercmds[32];
 int g_usercmd_count[32];
 CommandData* g_cmds = NULL;
 int g_command_count = 0;
+float g_hide_cmds_time[MAX_PLAYERS + 1]; // game time when a player's commands were hidden
 DemoEventData* g_events = NULL;
 int g_event_count = 0;
 uint32_t g_server_frame_count = 0;
@@ -135,6 +136,25 @@ static void checkStreamTokens() {
 		check.steamid64 = enabled ? g_func_web_token_steamid.call(check.token.c_str()) : 0;
 	}
 	g_sventv->finishStreamTokenChecks(checks);
+}
+
+// Lets other plugins (HLCoop) keep what a player just typed out of demos and the live stream, for things
+// only the admin should see. The commands the player sent in this frame aren't recorded, whether this
+// plugin has seen them yet or not. Call from the main thread.
+APIFUNC void hide_client_commands(int eidx) {
+	if (eidx < 1 || eidx > MAX_PLAYERS) {
+		return;
+	}
+
+	g_hide_cmds_time[eidx] = gpGlobals->time;
+
+	int kept = 0;
+	for (int i = 0; i < g_command_count; i++) {
+		if (g_cmds[i].idx != eidx) {
+			g_cmds[kept++] = g_cmds[i];
+		}
+	}
+	g_command_count = kept;
 }
 
 // Lets other plugins (WebServer) see who is watching the live stream. Fills steamids with the
@@ -778,7 +798,11 @@ HOOK_RET_VOID ClientCommand(edict_t* pEntity)
 #endif
 
 	if (g_sventv->isCapturing()) {
-		string lowerArg0 = toLowerCase(CMD_ARGV(0));
+		int eidx = ENTINDEX(pEntity);
+		if (eidx >= 0 && eidx <= MAX_PLAYERS && g_hide_cmds_time[eidx] == gpGlobals->time) {
+			DEFAULT_HOOK_RETURN; // see hide_client_commands
+		}
+
 		string cmd = CMD_ARGC() > 1 ? CMD_ARGS() : "";
 		cmd = CMD_ARGV(0) + string(" ") + cmd;
 
