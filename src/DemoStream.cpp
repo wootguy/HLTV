@@ -695,7 +695,9 @@ bool DemoStream::flushClient(Client& client) {
 		return false;
 	}
 
-	if (client.joined && !client.closing) {
+	// Only once everything else was sent, or lists would pile up in memory for a client that reads slowly.
+	// It gets the latest one later.
+	if (client.joined && !client.closing && client.prefix.empty()) {
 		sendViewers(client);
 	}
 
